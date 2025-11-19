@@ -1,0 +1,120 @@
+%% AutoGen Component Layers
+%% Commit: 13e144e5476a76ca0d76bf4f07a6401d133a03ed
+
+graph TB
+    subgraph "Layer 4: Applications"
+        direction LR
+        AS[AutoGen Studio]
+        M1[Magentic-One CLI]
+        AB[AgBench]
+        Custom[Your App]
+    end
+
+    subgraph "Layer 3: High-Level API (autogen-agentchat)"
+        direction LR
+
+        subgraph "Agents"
+            AA[AssistantAgent]
+            CA[CodeExecutorAgent]
+            UA[UserProxyAgent]
+            SA[SocietyOfMind]
+        end
+
+        subgraph "Teams"
+            RR[RoundRobin]
+            SG[Selector]
+            SW[Swarm]
+            MO[MagenticOne]
+            DG[DiGraph]
+        end
+
+        subgraph "Messages"
+            TM[TextMessage]
+            HM[HandoffMessage]
+            SM[StructuredMessage]
+            TC[ToolCallSummary]
+        end
+    end
+
+    subgraph "Layer 2: Extensions (autogen-ext)"
+        direction LR
+
+        subgraph "Models"
+            OAI[OpenAI Client]
+            ANT[Anthropic Client]
+            AZR[Azure Client]
+            OLL[Ollama Client]
+            Cache[Cached Client]
+        end
+
+        subgraph "Executors"
+            LE[Local Executor]
+            DE[Docker Executor]
+            JE[Jupyter Executor]
+        end
+
+        subgraph "Agents"
+            WS[WebSurfer]
+            FS[FileSurfer]
+            VS[VideoSurfer]
+        end
+
+        subgraph "Memory"
+            CM[Chroma Memory]
+            RM[Redis Memory]
+            M0[Mem0]
+        end
+    end
+
+    subgraph "Layer 1: Core (autogen-core)"
+        direction LR
+
+        subgraph "Runtime"
+            RT[SingleThreadedRuntime]
+            SM2[SubscriptionManager]
+            MQ[MessageQueue]
+        end
+
+        subgraph "Agents"
+            AP[Agent Protocol]
+            BA[BaseAgent]
+            RA[RoutedAgent]
+        end
+
+        subgraph "Infrastructure"
+            MC[MessageContext]
+            SER[Serialization]
+            TEL[Telemetry]
+            CFG[Components]
+        end
+    end
+
+    %% Dependencies
+    AS --> AA
+    M1 --> MO
+    Custom --> AA
+    Custom --> RR
+
+    AA --> OAI
+    AA --> RT
+    AA --> CM
+
+    RR --> AA
+    MO --> WS
+
+    WS --> OAI
+
+    RT --> AP
+    AP --> BA
+    BA --> RA
+
+    %% Styling
+    classDef l4 fill:#fff3e0
+    classDef l3 fill:#e8f5e9
+    classDef l2 fill:#f3e5f5
+    classDef l1 fill:#e1f5fe
+
+    class AS,M1,AB,Custom l4
+    class AA,CA,UA,SA,RR,SG,SW,MO,DG,TM,HM,SM,TC l3
+    class OAI,ANT,AZR,OLL,Cache,LE,DE,JE,WS,FS,VS,CM,RM,M0 l2
+    class RT,SM2,MQ,AP,BA,RA,MC,SER,TEL,CFG l1

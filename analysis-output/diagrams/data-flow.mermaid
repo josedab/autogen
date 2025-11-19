@@ -1,0 +1,45 @@
+%% AutoGen Data Flow
+%% Commit: 13e144e5476a76ca0d76bf4f07a6401d133a03ed
+
+sequenceDiagram
+    participant User
+    participant Agent as AssistantAgent
+    participant Memory
+    participant Runtime
+    participant ModelClient as Model Client
+    participant Tool
+
+    User->>Agent: run(task)
+
+    Note over Agent: Convert to UserMessage
+
+    Agent->>Memory: query(messages)
+    Memory-->>Agent: MemoryQueryResult
+
+    Note over Agent: Build LLM Context
+
+    Agent->>ModelClient: create(messages, tools)
+
+    alt Model returns text
+        ModelClient-->>Agent: CreateResult (text)
+        Agent-->>User: Response (TextMessage)
+    else Model returns tool calls
+        ModelClient-->>Agent: CreateResult (tool calls)
+
+        loop For each tool call
+            Agent->>Tool: run(arguments)
+            Tool-->>Agent: result
+        end
+
+        Note over Agent: Add tool results to context
+
+        alt reflect_on_tool_use = true
+            Agent->>ModelClient: create(messages + results)
+            ModelClient-->>Agent: CreateResult (text)
+        end
+
+        Agent-->>User: Response (ToolCallSummary or Text)
+    else Model returns handoff
+        ModelClient-->>Agent: CreateResult (handoff)
+        Agent-->>User: Response (HandoffMessage)
+    end

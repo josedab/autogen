@@ -1,0 +1,97 @@
+%% AutoGen Architecture Overview
+%% Commit: 13e144e5476a76ca0d76bf4f07a6401d133a03ed
+
+graph TB
+    subgraph "Application Layer"
+        App[Your Application]
+        Studio[AutoGen Studio]
+        CLI[Magentic-One CLI]
+    end
+
+    subgraph "High-Level API (autogen-agentchat)"
+        AA[AssistantAgent]
+        CEA[CodeExecutorAgent]
+        UPA[UserProxyAgent]
+        Team[Teams]
+        subgraph "Team Patterns"
+            RR[RoundRobin]
+            Sel[Selector]
+            Swarm[Swarm]
+            MO[MagenticOne]
+        end
+    end
+
+    subgraph "Extensions (autogen-ext)"
+        subgraph "Model Clients"
+            OAI[OpenAI]
+            ANT[Anthropic]
+            AZ[Azure]
+            OLL[Ollama]
+        end
+        subgraph "Code Executors"
+            Local[Local]
+            Docker[Docker]
+            Jupyter[Jupyter]
+        end
+        subgraph "Specialized Agents"
+            WS[WebSurfer]
+            FS[FileSurfer]
+        end
+        subgraph "Memory"
+            Chroma[ChromaDB]
+            Redis[Redis]
+        end
+    end
+
+    subgraph "Core (autogen-core)"
+        Runtime[Agent Runtime]
+        SubMgr[Subscription Manager]
+        MsgQueue[Message Queue]
+        Telemetry[OpenTelemetry]
+
+        subgraph "Agent Framework"
+            Agent[Agent Protocol]
+            BaseAgent[BaseAgent]
+            RoutedAgent[RoutedAgent]
+        end
+
+        subgraph "Messaging"
+            MsgCtx[MessageContext]
+            Serialization[Serialization]
+            Topics[Topics]
+        end
+    end
+
+    %% Connections
+    App --> AA
+    App --> Team
+    Studio --> AA
+    CLI --> MO
+
+    AA --> OAI
+    AA --> Runtime
+    CEA --> Docker
+
+    Team --> RR
+    Team --> Sel
+    Team --> Swarm
+
+    AA --> Chroma
+
+    Runtime --> SubMgr
+    Runtime --> MsgQueue
+    Runtime --> Telemetry
+
+    Agent --> BaseAgent
+    BaseAgent --> RoutedAgent
+
+    %% Styling
+    classDef core fill:#e1f5fe
+    classDef ext fill:#f3e5f5
+    classDef chat fill:#e8f5e9
+    classDef app fill:#fff3e0
+
+    class Runtime,SubMgr,MsgQueue,Telemetry,Agent,BaseAgent,RoutedAgent,MsgCtx,Serialization,Topics core
+    class OAI,ANT,AZ,OLL,Local,Docker,Jupyter,WS,FS,Chroma,Redis ext
+    class AA,CEA,UPA,Team,RR,Sel,Swarm,MO chat
+    class App,Studio,CLI app

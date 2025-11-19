@@ -1,0 +1,67 @@
+%% AutoGen Team Orchestration Patterns
+%% Commit: 13e144e5476a76ca0d76bf4f07a6401d133a03ed
+
+graph TB
+    subgraph "RoundRobin Pattern"
+        RR_Task[Task] --> RR_A1[Agent 1]
+        RR_A1 --> RR_A2[Agent 2]
+        RR_A2 --> RR_A3[Agent 3]
+        RR_A3 --> RR_A1
+        RR_A3 -.->|termination| RR_Done[Done]
+    end
+
+    subgraph "Selector Pattern"
+        Sel_Task[Task] --> Sel_LLM[LLM Selector]
+        Sel_LLM --> Sel_A1[Agent 1]
+        Sel_LLM --> Sel_A2[Agent 2]
+        Sel_LLM --> Sel_A3[Agent 3]
+        Sel_A1 --> Sel_LLM
+        Sel_A2 --> Sel_LLM
+        Sel_A3 --> Sel_LLM
+        Sel_A3 -.->|termination| Sel_Done[Done]
+    end
+
+    subgraph "Swarm Pattern"
+        Sw_Task[Task] --> Sw_A1[Agent 1]
+        Sw_A1 -->|handoff| Sw_A2[Agent 2]
+        Sw_A2 -->|handoff| Sw_A3[Agent 3]
+        Sw_A2 -->|need more| Sw_A1
+        Sw_A3 -->|clarify| Sw_A2
+        Sw_A3 -->|handoff| Sw_Done[Done]
+    end
+
+---
+
+%% MagenticOne Pattern (Advanced)
+graph LR
+    subgraph "MagenticOne"
+        Task[Task] --> Orchestrator
+        Orchestrator --> WebSurfer
+        Orchestrator --> FileSurfer
+        Orchestrator --> Coder
+        WebSurfer --> Orchestrator
+        FileSurfer --> Orchestrator
+        Coder --> Orchestrator
+        Orchestrator --> Result[Result]
+    end
+
+---
+
+%% Termination Conditions
+graph LR
+    subgraph "Termination Conditions"
+        Max[MaxMessage] --> Term[Terminate]
+        Text[TextMention] --> Term
+        Handoff[Handoff] --> Term
+        Custom[Custom] --> Term
+    end
+
+    subgraph "Combination"
+        C1[Condition A] --> OR{OR}
+        C2[Condition B] --> OR
+        OR --> Final[Final Decision]
+
+        C3[Condition C] --> AND{AND}
+        C4[Condition D] --> AND
+        AND --> Final
+    end

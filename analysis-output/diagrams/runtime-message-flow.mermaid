@@ -1,0 +1,66 @@
+%% AutoGen Runtime Message Flow
+%% Commit: 13e144e5476a76ca0d76bf4f07a6401d133a03ed
+
+flowchart TB
+    subgraph "Message Origination"
+        Send[send_message]
+        Publish[publish_message]
+    end
+
+    subgraph "Runtime Processing"
+        Queue[Message Queue]
+
+        subgraph "Intervention"
+            OnSend[on_send]
+            OnPublish[on_publish]
+            OnResponse[on_response]
+        end
+
+        subgraph "Message Types"
+            SendEnv[SendMessageEnvelope]
+            PubEnv[PublishMessageEnvelope]
+            RespEnv[ResponseMessageEnvelope]
+        end
+    end
+
+    subgraph "Agent Processing"
+        GetAgent[Get/Create Agent]
+        Handler[Message Handler]
+        Response[Response]
+    end
+
+    subgraph "Subscription Routing"
+        SubMgr[Subscription Manager]
+        Recipients[Get Recipients]
+    end
+
+    %% Direct Send Flow
+    Send --> Queue
+    Queue --> SendEnv
+    SendEnv --> OnSend
+    OnSend -->|pass| GetAgent
+    OnSend -->|drop| Drop1[Dropped]
+    GetAgent --> Handler
+    Handler --> Response
+    Response --> OnResponse
+    OnResponse -->|pass| RespEnv
+    RespEnv --> Queue
+    Queue --> Caller[Return to Caller]
+
+    %% Publish Flow
+    Publish --> Queue
+    Queue --> PubEnv
+    PubEnv --> OnPublish
+    OnPublish -->|pass| SubMgr
+    OnPublish -->|drop| Drop2[Dropped]
+    SubMgr --> Recipients
+    Recipients --> GetAgent
+
+    %% Styling
+    classDef queue fill:#fff3e0
+    classDef intervention fill:#fce4ec
+    classDef agent fill:#e8f5e9
+
+    class Queue queue
+    class OnSend,OnPublish,OnResponse intervention
+    class GetAgent,Handler,Response agent
