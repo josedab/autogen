@@ -1,0 +1,123 @@
+# AutoGen Enhanced Host Deployment
+#
+# This deployment runs the AutoGen host with:
+# - Load balancing across workers
+# - Health checking
+# - gRPC service exposure
+#
+# Usage:
+# kubectl apply -f host-deployment.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autogen-host
+  labels:
+    app: autogen-host
+    component: runtime
+spec:
+  replicas: 1  # Single host for now; can be scaled with external load balancer
+  selector:
+    matchLabels:
+      app: autogen-host
+  template:
+    metadata:
+      labels:
+        app: autogen-host
+        component: runtime
+    spec:
+      containers:
+        - name: host
+          image: autogen-host:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50050
+              name: grpc
+              protocol: TCP
+            - containerPort: 8080
+              name: metrics
+              protocol: TCP
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "2Gi"
+              cpu: "2000m"
+          # gRPC health checking
+          livenessProbe:
+            grpc:
+              port: 50050
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            grpc:
+              port: 50050
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          env:
+            - name: HOST_ADDRESS
+              value: "0.0.0.0:50050"
+            - name: HEALTH_CHECK_INTERVAL
+              value: "10"
+            - name: LOAD_BALANCER
+              value: "least_connections"
+            # Optional: Configure logging
+            - name: LOG_LEVEL
+              value: "INFO"
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: autogen-host-config
+            optional: true
+      # Graceful shutdown
+      terminationGracePeriodSeconds: 60
+
+---
+# Service for host access
+apiVersion: v1
+kind: Service
+metadata:
+  name: autogen-host
+  labels:
+    app: autogen-host
+spec:
+  type: ClusterIP
+  selector:
+    app: autogen-host
+  ports:
+    - name: grpc
+      port: 50050
+      targetPort: grpc
+      protocol: TCP
+    - name: metrics
+      port: 8080
+      targetPort: metrics
+      protocol: TCP
+
+---
+# Optional: External LoadBalancer for client access
+# Uncomment if you need external access to the host
+# apiVersion: v1
+# kind: Service
+# metadata:
+#   name: autogen-host-external
+#   labels:
+#     app: autogen-host
+# spec:
+#   type: LoadBalancer
+#   selector:
+#     app: autogen-host
+#   ports:
+#     - name: grpc
+#       port: 50050
+#       targetPort: grpc
+#       protocol: TCP

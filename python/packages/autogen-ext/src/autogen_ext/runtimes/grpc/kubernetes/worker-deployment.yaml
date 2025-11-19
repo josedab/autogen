@@ -1,0 +1,170 @@
+# AutoGen Enhanced Worker Deployment
+#
+# This deployment runs AutoGen worker agents with:
+# - gRPC health checking for liveness and readiness
+# - Horizontal pod autoscaling based on CPU utilization
+# - State persistence via Redis
+#
+# Prerequisites:
+# - Redis service (redis:6379)
+# - AutoGen host service (autogen-host:50050)
+#
+# Usage:
+# kubectl apply -f worker-deployment.yaml
+# kubectl apply -f worker-hpa.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autogen-worker
+  labels:
+    app: autogen-worker
+    component: runtime
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: autogen-worker
+  template:
+    metadata:
+      labels:
+        app: autogen-worker
+        component: runtime
+    spec:
+      containers:
+        - name: worker
+          image: autogen-worker:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 50051
+              name: grpc
+              protocol: TCP
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+          # gRPC health checking
+          livenessProbe:
+            grpc:
+              port: 50051
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            grpc:
+              port: 50051
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          env:
+            - name: HOST_ADDRESS
+              value: "autogen-host:50050"
+            - name: REDIS_URL
+              value: "redis://redis:6379"
+            - name: WORKER_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: HEARTBEAT_INTERVAL
+              value: "5"
+            - name: RECONNECT_ATTEMPTS
+              value: "3"
+            - name: MAX_CONCURRENT
+              value: "100"
+            # Optional: Configure logging
+            - name: LOG_LEVEL
+              value: "INFO"
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: autogen-worker-config
+            optional: true
+      # Pod scheduling preferences
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - autogen-worker
+                topologyKey: kubernetes.io/hostname
+      # Graceful shutdown
+      terminationGracePeriodSeconds: 30
+
+---
+# Horizontal Pod Autoscaler for workers
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: autogen-worker-hpa
+  labels:
+    app: autogen-worker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: autogen-worker
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+      selectPolicy: Max
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60
+      selectPolicy: Min
+
+---
+# Service for worker discovery (headless for direct pod access)
+apiVersion: v1
+kind: Service
+metadata:
+  name: autogen-worker
+  labels:
+    app: autogen-worker
+spec:
+  clusterIP: None  # Headless service
+  selector:
+    app: autogen-worker
+  ports:
+    - name: grpc
+      port: 50051
+      targetPort: grpc
+      protocol: TCP
