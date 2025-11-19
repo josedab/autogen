@@ -34,6 +34,12 @@ from ._constants import (
 from ._constants import (
     TRACE_LOGGER_NAME as TRACE_LOGGER_NAME_ALIAS,
 )
+from .logging import (
+    LogContext,
+    configure_logging,
+    get_event_logger,
+    get_logger,
+)
 from ._default_subscription import DefaultSubscription, default_subscription, type_subscription
 from ._default_topic import DefaultTopicId
 from ._image import Image
@@ -140,4 +146,8 @@ __all__ = [
     "trace_create_agent_span",
     "trace_invoke_agent_span",
     "trace_tool_span",
+    "configure_logging",
+    "LogContext",
+    "get_event_logger",
+    "get_logger",
 ]
