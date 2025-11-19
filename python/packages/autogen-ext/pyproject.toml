@@ -43,6 +43,10 @@ llama-cpp = [
 
 graphrag = ["graphrag>=2.3.0"]
 chromadb = ["chromadb>=1.0.0"]
+vector-memory = [
+    "numpy>=1.24.0",
+    "sentence-transformers>=2.0.0",
+]
 mem0 = ["mem0ai>=0.1.98"]
 mem0-local = [
     "mem0ai>=0.1.98",

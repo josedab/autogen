@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Union
 
-from pydantic import BaseModel, ConfigDict, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from .._cancellation_token import CancellationToken
 from .._component_config import ComponentBase
@@ -43,6 +44,47 @@ class MemoryContent(BaseModel):
         if isinstance(mime_type, MemoryMimeType):
             return mime_type.value
         return mime_type
+
+
+class MemoryType:
+    """Constants for different types of memories.
+
+    Different memory types serve different purposes:
+    - SEMANTIC: Facts, knowledge, and general information
+    - EPISODIC: Specific events and interactions
+    - PROCEDURAL: How to do things, procedures, and workflows
+    - WORKING: Current context and temporary information
+    """
+
+    SEMANTIC = "semantic"
+    """Facts, knowledge, and general information."""
+
+    EPISODIC = "episodic"
+    """Specific events and interactions."""
+
+    PROCEDURAL = "procedural"
+    """How to do things, procedures, and workflows."""
+
+    WORKING = "working"
+    """Current context and temporary information."""
+
+
+class MemoryItem(BaseModel):
+    """A memory item with enhanced metadata for vector-based memory systems.
+
+    This model extends the basic MemoryContent concept with additional fields
+    for importance scoring, memory typing, and relevance tracking.
+    """
+
+    id: str = Field(description="Unique identifier for the memory item")
+    content: str = Field(description="The text content of the memory")
+    metadata: Dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
+    importance: float = Field(default=0.5, ge=0.0, le=1.0, description="Importance score from 0 to 1")
+    memory_type: str = Field(default=MemoryType.SEMANTIC, description="Type of memory")
+    created_at: datetime = Field(default_factory=datetime.utcnow, description="When the memory was created")
+    relevance: float = Field(default=0.0, ge=0.0, le=1.0, description="Query relevance score")
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
 
 
 class MemoryQueryResult(BaseModel):
