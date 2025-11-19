@@ -5,6 +5,32 @@ __version__ = importlib.metadata.version("autogen_core")
 from ._agent import Agent
 from ._agent_id import AgentId
 from ._agent_instantiation import AgentInstantiationContext
+from .error_handler import ErrorHandler, error_handler
+from .exceptions import (
+    AgentError,
+    AgentInitializationError,
+    AgentNotFoundError,
+    AutoGenError,
+    AutoGenRuntimeError,
+    CantHandleException,
+    ContextLengthError,
+    ErrorCode,
+    HandlerNotFoundError,
+    InvalidModelResponseError,
+    MessageDroppedError,
+    MessageDroppedException,
+    ModelAuthenticationError,
+    ModelError,
+    NotAccessibleError,
+    QueueFullError,
+    RateLimitError,
+    SubscriptionError,
+    ToolError,
+    ToolExecutionError,
+    ToolNotFoundError,
+    ToolTimeoutError,
+    UndeliverableException,
+)
 from ._agent_metadata import AgentMetadata
 from ._agent_proxy import AgentProxy
 from ._agent_runtime import AgentRuntime
@@ -140,4 +166,32 @@ __all__ = [
     "trace_create_agent_span",
     "trace_invoke_agent_span",
     "trace_tool_span",
+    # Exception hierarchy
+    "AutoGenError",
+    "ErrorCode",
+    "AgentError",
+    "AgentNotFoundError",
+    "HandlerNotFoundError",
+    "AgentInitializationError",
+    "ModelError",
+    "RateLimitError",
+    "ContextLengthError",
+    "InvalidModelResponseError",
+    "ModelAuthenticationError",
+    "ToolError",
+    "ToolNotFoundError",
+    "ToolExecutionError",
+    "ToolTimeoutError",
+    "AutoGenRuntimeError",
+    "MessageDroppedError",
+    "QueueFullError",
+    "SubscriptionError",
+    # Error handler
+    "ErrorHandler",
+    "error_handler",
+    # Legacy exceptions (deprecated)
+    "CantHandleException",
+    "UndeliverableException",
+    "MessageDroppedException",
+    "NotAccessibleError",
 ]
