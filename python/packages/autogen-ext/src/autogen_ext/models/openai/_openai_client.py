@@ -25,6 +25,7 @@ from typing import (
     cast,
 )
 
+import httpx
 import tiktoken
 from autogen_core import (
     EVENT_LOGGER_NAME,
@@ -108,6 +109,45 @@ except PackageNotFoundError:
     version_info = "dev"
 AZURE_OPENAI_USER_AGENT = f"autogen-python/{version_info}"
 
+# Default connection pooling parameters
+DEFAULT_MAX_CONNECTIONS = 10
+DEFAULT_KEEPALIVE_TIMEOUT = 30.0
+DEFAULT_CONNECTION_TIMEOUT = 5.0
+
+
+def _create_http_client(config: Mapping[str, Any]) -> httpx.AsyncClient:
+    """Create an httpx.AsyncClient with connection pooling configuration.
+
+    Args:
+        config: Configuration mapping containing optional connection pooling parameters:
+            - max_connections: Maximum number of keepalive connections (default: 10)
+            - keepalive_timeout: Timeout for keepalive connections in seconds (default: 30.0)
+            - connection_timeout: Timeout for establishing connections in seconds (default: 5.0)
+
+    Returns:
+        An httpx.AsyncClient configured with connection pooling.
+    """
+    max_connections = config.get("max_connections", DEFAULT_MAX_CONNECTIONS)
+    keepalive_timeout = config.get("keepalive_timeout", DEFAULT_KEEPALIVE_TIMEOUT)
+    connection_timeout = config.get("connection_timeout", DEFAULT_CONNECTION_TIMEOUT)
+
+    limits = httpx.Limits(
+        max_keepalive_connections=max_connections,
+        max_connections=max_connections * 2,
+        keepalive_expiry=keepalive_timeout,
+    )
+    timeout = httpx.Timeout(
+        connect=connection_timeout,
+        read=60.0,
+        write=60.0,
+        pool=60.0,
+    )
+
+    return httpx.AsyncClient(
+        limits=limits,
+        timeout=timeout,
+    )
+
 
 def _azure_openai_client_from_config(config: Mapping[str, Any]) -> AsyncAzureOpenAI:
     # Take a copy
@@ -125,12 +165,21 @@ def _azure_openai_client_from_config(config: Mapping[str, Any]) -> AsyncAzureOpe
         else AZURE_OPENAI_USER_AGENT
     )
 
+    # Create custom HTTP client with connection pooling
+    http_client = _create_http_client(config)
+    azure_config["http_client"] = http_client
+
     return AsyncAzureOpenAI(**azure_config)
 
 
 def _openai_client_from_config(config: Mapping[str, Any]) -> AsyncOpenAI:
     # Shave down the config to just the OpenAI kwargs
     openai_config = {k: v for k, v in config.items() if k in openai_init_kwargs}
+
+    # Create custom HTTP client with connection pooling
+    http_client = _create_http_client(config)
+    openai_config["http_client"] = http_client
+
     return AsyncOpenAI(**openai_config)
 
 
@@ -1140,7 +1189,16 @@ class BaseOpenAIChatCompletionClient(ChatCompletionClient):
                     break
 
     async def close(self) -> None:
+        """Close the client and release connection pool resources."""
         await self._client.close()
+
+    async def __aenter__(self) -> "BaseOpenAIChatCompletionClient":
+        """Enter async context manager."""
+        return self
+
+    async def __aexit__(self, *args: Any) -> None:
+        """Exit async context manager and close connection pool."""
+        await self.close()
 
     def actual_usage(self) -> RequestUsage:
         return self._actual_usage
@@ -1261,6 +1319,9 @@ class OpenAIChatCompletionClient(BaseOpenAIChatCompletionClient, Component[OpenA
             in user message parameters sent to the OpenAI API. Defaults to True. Set to False
             for model providers that don't support the `name` field (e.g., Groq).
         stream_options (optional, dict): Additional options for streaming. Currently only `include_usage` is supported.
+        max_connections (optional, int): Maximum number of keepalive connections in the connection pool. Defaults to 10.
+        keepalive_timeout (optional, float): Timeout in seconds for keepalive connections. Defaults to 30.0.
+        connection_timeout (optional, float): Timeout in seconds for establishing connections. Defaults to 5.0.
 
     Examples:
 
@@ -1602,6 +1663,9 @@ class AzureOpenAIChatCompletionClient(
             in user message parameters sent to the OpenAI API. Defaults to True. Set to False
             for model providers that don't support the `name` field (e.g., Groq).
         stream_options (optional, dict): Additional options for streaming. Currently only `include_usage` is supported.
+        max_connections (optional, int): Maximum number of keepalive connections in the connection pool. Defaults to 10.
+        keepalive_timeout (optional, float): Timeout in seconds for keepalive connections. Defaults to 30.0.
+        connection_timeout (optional, float): Timeout in seconds for establishing connections. Defaults to 5.0.
 
 
     To use the client, you need to provide your deployment name, Azure Cognitive Services endpoint, and api version.

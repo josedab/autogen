@@ -53,6 +53,13 @@ class BaseAnthropicClientConfiguration(CreateArguments, total=False):
     timeout: Optional[float]
     max_retries: Optional[int]
     default_headers: Optional[Dict[str, str]]
+    # Connection pooling parameters
+    max_connections: int
+    """Maximum number of keepalive connections in the pool. Defaults to 10."""
+    keepalive_timeout: float
+    """Timeout in seconds for keepalive connections. Defaults to 30.0."""
+    connection_timeout: float
+    """Timeout in seconds for establishing connections. Defaults to 5.0."""
 
 
 class AnthropicClientConfiguration(BaseAnthropicClientConfiguration, total=False):
@@ -92,6 +99,13 @@ class BaseAnthropicClientConfigurationConfigModel(CreateArgumentsConfigModel):
     timeout: float | None = None
     max_retries: int | None = None
     default_headers: Dict[str, str] | None = None
+    # Connection pooling parameters
+    max_connections: int | None = None
+    """Maximum number of keepalive connections in the pool. Defaults to 10."""
+    keepalive_timeout: float | None = None
+    """Timeout in seconds for keepalive connections. Defaults to 30.0."""
+    connection_timeout: float | None = None
+    """Timeout in seconds for establishing connections. Defaults to 5.0."""
 
 
 class AnthropicClientConfigurationConfigModel(BaseAnthropicClientConfigurationConfigModel):

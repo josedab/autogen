@@ -74,6 +74,13 @@ class BaseOpenAIClientConfiguration(CreateArguments, total=False):
     include_name_in_message: bool
     """Whether to include the 'name' field in user message parameters. Defaults to True. Set to False for providers that don't support the 'name' field."""
     default_headers: Dict[str, str] | None
+    # Connection pooling parameters
+    max_connections: int
+    """Maximum number of keepalive connections in the pool. Defaults to 10."""
+    keepalive_timeout: float
+    """Timeout in seconds for keepalive connections. Defaults to 30.0."""
+    connection_timeout: float
+    """Timeout in seconds for establishing connections. Defaults to 5.0."""
 
 
 # See OpenAI docs for explanation of these parameters
@@ -120,6 +127,13 @@ class BaseOpenAIClientConfigurationConfigModel(CreateArgumentsConfigModel):
     add_name_prefixes: bool | None = None
     include_name_in_message: bool | None = None
     default_headers: Dict[str, str] | None = None
+    # Connection pooling parameters
+    max_connections: int | None = None
+    """Maximum number of keepalive connections in the pool. Defaults to 10."""
+    keepalive_timeout: float | None = None
+    """Timeout in seconds for keepalive connections. Defaults to 30.0."""
+    connection_timeout: float | None = None
+    """Timeout in seconds for establishing connections. Defaults to 5.0."""
 
 
 # See OpenAI docs for explanation of these parameters

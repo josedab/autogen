@@ -22,6 +22,7 @@ from typing import (
     overload,
 )
 
+import httpx
 import tiktoken
 from anthropic import AsyncAnthropic, AsyncAnthropicBedrock, AsyncStream
 from anthropic.types import (
@@ -97,10 +98,54 @@ required_create_args: Set[str] = {"model"}
 
 anthropic_init_kwargs = set(inspect.getfullargspec(AsyncAnthropic.__init__).kwonlyargs)
 
+# Default connection pooling parameters
+DEFAULT_MAX_CONNECTIONS = 10
+DEFAULT_KEEPALIVE_TIMEOUT = 30.0
+DEFAULT_CONNECTION_TIMEOUT = 5.0
+
+
+def _create_http_client(config: Mapping[str, Any]) -> httpx.AsyncClient:
+    """Create an httpx.AsyncClient with connection pooling configuration.
+
+    Args:
+        config: Configuration mapping containing optional connection pooling parameters:
+            - max_connections: Maximum number of keepalive connections (default: 10)
+            - keepalive_timeout: Timeout for keepalive connections in seconds (default: 30.0)
+            - connection_timeout: Timeout for establishing connections in seconds (default: 5.0)
+
+    Returns:
+        An httpx.AsyncClient configured with connection pooling.
+    """
+    max_connections = config.get("max_connections", DEFAULT_MAX_CONNECTIONS)
+    keepalive_timeout = config.get("keepalive_timeout", DEFAULT_KEEPALIVE_TIMEOUT)
+    connection_timeout = config.get("connection_timeout", DEFAULT_CONNECTION_TIMEOUT)
+
+    limits = httpx.Limits(
+        max_keepalive_connections=max_connections,
+        max_connections=max_connections * 2,
+        keepalive_expiry=keepalive_timeout,
+    )
+    timeout = httpx.Timeout(
+        connect=connection_timeout,
+        read=60.0,
+        write=60.0,
+        pool=60.0,
+    )
+
+    return httpx.AsyncClient(
+        limits=limits,
+        timeout=timeout,
+    )
+
 
 def _anthropic_client_from_config(config: Mapping[str, Any]) -> AsyncAnthropic:
     # Filter config to only include valid parameters
     client_config = {k: v for k, v in config.items() if k in anthropic_init_kwargs}
+
+    # Create custom HTTP client with connection pooling
+    http_client = _create_http_client(config)
+    client_config["http_client"] = http_client
+
     return AsyncAnthropic(**client_config)
 
 
@@ -1058,7 +1103,16 @@ class BaseAnthropicChatCompletionClient(ChatCompletionClient):
         yield result
 
     async def close(self) -> None:
+        """Close the client and release connection pool resources."""
         await self._client.close()
+
+    async def __aenter__(self) -> "BaseAnthropicChatCompletionClient":
+        """Enter async context manager."""
+        return self
+
+    async def __aexit__(self, *args: Any) -> None:
+        """Exit async context manager and close connection pool."""
+        await self.close()
 
     def count_tokens(self, messages: Sequence[LLMMessage], *, tools: Sequence[Tool | ToolSchema] = []) -> int:
         """
@@ -1189,6 +1243,9 @@ class AnthropicChatCompletionClient(
         top_p (float, optional): Controls diversity via nucleus sampling. Default is 1.0.
         top_k (int, optional): Controls diversity via top-k sampling. Default is -1 (disabled).
         model_info (ModelInfo, optional): The capabilities of the model. Required if using a custom model.
+        max_connections (int, optional): Maximum number of keepalive connections in the connection pool. Defaults to 10.
+        keepalive_timeout (float, optional): Timeout in seconds for keepalive connections. Defaults to 30.0.
+        connection_timeout (float, optional): Timeout in seconds for establishing connections. Defaults to 5.0.
 
     To use this client, you must install the Anthropic extension:
 
@@ -1297,6 +1354,9 @@ class AnthropicBedrockChatCompletionClient(
         top_k (int, optional): Controls diversity via top-k sampling. Default is -1 (disabled).
         model_info (ModelInfo, optional): The capabilities of the model. Required if using a custom model.
         bedrock_info (BedrockInfo, optional): The capabilities of the model in bedrock. Required if using a model from AWS bedrock.
+        max_connections (int, optional): Maximum number of keepalive connections in the connection pool. Defaults to 10.
+        keepalive_timeout (float, optional): Timeout in seconds for keepalive connections. Defaults to 30.0.
+        connection_timeout (float, optional): Timeout in seconds for establishing connections. Defaults to 5.0.
 
     To use this client, you must install the Anthropic extension:
 
